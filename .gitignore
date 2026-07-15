@@ -1,0 +1,17 @@
+# secrets
+.env
+
+# runtime data
+history/
+reminders.json
+*.db
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# your own personas — keep the shipped examples, ignore private ones
+personas/*.local.toml

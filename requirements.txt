@@ -1,0 +1,10 @@
+# Versions from a known-good running deployment.
+discord.py==2.7.1
+aiohttp==3.13.5
+openai==2.32.0
+PyNaCl==1.6.2
+PyPDF2==3.0.1
+python-dotenv==1.2.2
+
+# Only needed by the color-roles cog (renders palette swatches).
+Pillow
