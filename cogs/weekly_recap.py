@@ -19,7 +19,6 @@ from discord.ext import commands, tasks
 from config import (
     IGNORED_USERS,
     MAX_RESPONSE_TOKENS,
-    MODEL_VISION,
     PERSONA,
     RECAP_DEPTH,
     RECAP_DEST_CHANNEL_ID,
@@ -28,7 +27,7 @@ from config import (
     RECAP_WEEKDAY,
     VISION_ENABLED,
 )
-from utils.llm import query_text
+from utils.llm import complete_vision, query_text
 
 logger = logging.getLogger("bot.recap")
 
@@ -106,14 +105,14 @@ class WeeklyRecapCog(commands.Cog):
 
         try:
             if VISION_ENABLED:
-                r = await self.bot.ai_vision.chat.completions.create(
-                    model=MODEL_VISION,
+                # The recap writes its own prompt as the first part, so this goes
+                # through the raw vision call rather than the persona-wrapped one.
+                text = await complete_vision(
+                    self.bot.session,
+                    [{"role": "user", "content": parts}],
+                    system=None,
                     max_tokens=MAX_RESPONSE_TOKENS,
-                    messages=[{"role": "user", "content": parts}],
-                    temperature=0.7,
-                    stream=False,
                 )
-                text = (r.choices[0].message.content or "").strip()
             else:
                 # No vision provider: flatten to text and use the text model. The
                 # recap is mostly reading chat anyway; images are a bonus.

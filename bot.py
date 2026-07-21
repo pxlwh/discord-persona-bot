@@ -10,7 +10,6 @@ import aiohttp
 import aiohttp.web
 import discord
 from discord.ext import commands
-from openai import AsyncOpenAI
 
 from cogs.mood import MoodState
 from config import (
@@ -21,9 +20,6 @@ from config import (
     OWNER_ID,
     PERSONA,
     RECAP_ENABLED,
-    VISION_BASE_URL,
-    VISION_ENABLED,
-    VISION_API_KEY,
     setup_logging,
 )
 
@@ -57,13 +53,8 @@ OPTIONAL_COGS = {
 class PersonaBot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix="!", intents=intents, owner_id=OWNER_ID)
-        # Vision uses the OpenAI SDK; text is posted directly over this session
-        # (see utils/llm.py). None when no vision provider is configured.
-        self.ai_vision = (
-            AsyncOpenAI(api_key=VISION_API_KEY, base_url=VISION_BASE_URL)
-            if VISION_ENABLED
-            else None
-        )
+        # Every model call, text or vision, goes out over self.session. There is
+        # no provider SDK and no per-provider client (see utils/llm.py).
         self.mood_state = MoodState()
         self.session: aiohttp.ClientSession | None = None
         self._http_runner: aiohttp.web.AppRunner | None = None

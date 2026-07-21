@@ -60,12 +60,25 @@ personas/mine.toml: mood_schedule 0-12 references unknown mood 'sleepy'
 personas/mine.toml: [replies] missing required keys: dice_invalid, guild_only
 ```
 
-**Two providers, two API dialects, one bot.** Text goes to an Anthropic-format
-endpoint, posted directly with `aiohttp`; vision goes to an OpenAI-format
-endpoint via the SDK. Adding the `anthropic` SDK for a single POST wasn't worth
-the dependency, and the message rewrite between formats is ~10 lines. Both sides
-are URL-configured, so neither is married to a vendor. Vision is optional; with
-no key, images get a polite decline instead of a stack trace.
+**Two API dialects over one transport.** Text and vision each point at any
+endpoint speaking either the Anthropic messages format or the OpenAI chat
+format, configured separately, so you can run Anthropic text with OpenAI vision
+or the same dialect on both. Everything goes out over one `aiohttp` session.
+The entire difference between the two is a pair of ~30-line posters plus a
+message rewriter, which is less code than one provider SDK, and supporting both
+dialects via SDKs would have meant carrying two. Vision is optional; with no
+key, images get a polite decline instead of a stack trace.
+
+**The dialect guess is overridable.** `TEXT_FORMAT` and `VISION_FORMAT` default
+to `auto`, which sniffs the URL. That covers the common providers and gets a
+proxy at `llm.internal/v1` wrong, so setting either to `anthropic` or `openai`
+always wins over the guess.
+
+**One rename is learned rather than configured.** OpenAI's reasoning models
+reject `max_tokens` and want `max_completion_tokens`, while everything else
+still wants `max_tokens`, and no URL tells you which. Adding a third env var for
+it would push the guess onto whoever deploys this, so instead the first
+rejection flips the field name and the answer sticks for the process.
 
 **Images never enter stored history.** They go to the model, but attachment URLs
 expire, so a replayed history would 404 on the next turn. Only the text is kept.
@@ -127,7 +140,7 @@ personas/           the personalities (default + example character)
 config.py           env only; no personality lives here
 http_server.py      Ed25519-verified interactions endpoint
 cogs/               chat, mood, awareness, dice, reminders, stats, mod, colors, recap
-utils/              LLM clients, history, awareness, color storage
+utils/              LLM dialects, history, awareness, color storage
 tests/              persona loading and validation
 ```
 

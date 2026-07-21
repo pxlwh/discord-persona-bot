@@ -26,7 +26,7 @@ def save_user_history(uid: int, msgs: list) -> list:
     while msgs:
         if len(json.dumps(msgs, ensure_ascii=False).encode()) <= HISTORY_MAX_BYTES:
             break
-        msgs = msgs[2:] if len(msgs) >= 2 else msgs[1:]
+        msgs = start_at_user(msgs[2:] if len(msgs) >= 2 else msgs[1:])
     try:
         _hpath(uid).write_text(json.dumps(msgs, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
@@ -47,6 +47,21 @@ def clear_user_history(uid: int):
         p.unlink()
 
 
+def start_at_user(msgs: list) -> list:
+    """Drop leading turns until the history opens on a user message.
+
+    Both trimmers below cut from the front, which can land mid-exchange on an
+    assistant turn. A conversation that opens with the bot answering nothing is
+    wrong in any dialect, and the Anthropic format rejects it outright, so the
+    trimmers restore the invariant instead of leaving each provider to cope.
+    Costs at most one orphaned turn that had lost its question anyway.
+    """
+    i = 0
+    while i < len(msgs) and msgs[i].get("role") != "user":
+        i += 1
+    return msgs[i:]
+
+
 def truncate_history(msgs: list, max_chars: int = MAX_HISTORY_CHARS) -> list:
     total, out = 0, []
     for msg in reversed(msgs):
@@ -56,4 +71,4 @@ def truncate_history(msgs: list, max_chars: int = MAX_HISTORY_CHARS) -> list:
             total += n
         else:
             break
-    return list(reversed(out))
+    return start_at_user(list(reversed(out)))

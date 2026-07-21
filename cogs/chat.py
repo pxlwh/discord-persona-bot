@@ -10,7 +10,6 @@ import re
 
 import discord
 from discord.ext import commands
-from openai import OpenAIError
 
 from cogs.dice import roll_dice
 from cogs.reminders import humanize_duration, parse_duration
@@ -30,6 +29,7 @@ from utils.history import (
     truncate_history,
 )
 from utils.llm import (
+    LLMError,
     extract_text_from_pdf,
     is_image_request,
     is_simple_question,
@@ -171,7 +171,7 @@ class ChatCog(commands.Cog):
             try:
                 if api_message:
                     response = await query_vision(
-                        self.bot.ai_vision,
+                        self.bot.session,
                         hist[:-1] + [api_message],
                         is_simple_question(content),
                         self.bot.mood_state,
@@ -188,7 +188,7 @@ class ChatCog(commands.Cog):
                 hist.append({"role": "assistant", "content": response})
                 conversation_history[uid] = save_user_history(uid, hist)
                 await message.reply(response[:DISCORD_MAX_CHARS], mention_author=False)
-            except OpenAIError as e:
+            except LLMError as e:
                 await message.reply(f"[LLM Error] {e}", mention_author=False)
             except Exception as e:
                 logger.error("on_message failed: %s", e, exc_info=True)

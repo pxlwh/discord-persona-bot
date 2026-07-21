@@ -34,10 +34,9 @@ PERSONA_FILE = os.getenv(
 PERSONA = load_persona(PERSONA_FILE)
 
 # ── LLM providers ──────────────────────────────────────────────────────────
-# Text and vision are split across two providers on purpose. Text goes to an
-# Anthropic-format endpoint over plain aiohttp (no SDK needed); vision goes to an
-# OpenAI-format endpoint via the SDK. Either can point anywhere that speaks the
-# matching dialect, so you are not married to a vendor.
+# Text and vision are configured independently, and each speaks one of two API
+# dialects: Anthropic's /v1/messages or OpenAI's /chat/completions. Point either
+# side at anything that speaks either dialect; you are not married to a vendor.
 TEXT_API_KEY = os.getenv("TEXT_API_KEY")
 TEXT_BASE_URL = os.getenv("TEXT_BASE_URL", "https://api.z.ai/api/anthropic")
 MODEL_TEXT = os.getenv("MODEL_TEXT", "glm-5-turbo")
@@ -45,6 +44,27 @@ MODEL_TEXT = os.getenv("MODEL_TEXT", "glm-5-turbo")
 VISION_API_KEY = os.getenv("VISION_API_KEY")
 VISION_BASE_URL = os.getenv("VISION_BASE_URL", "https://openrouter.ai/api/v1")
 MODEL_VISION = os.getenv("MODEL_VISION", "qwen/qwen2.5-vl-72b-instruct")
+
+API_FORMATS = ("anthropic", "openai")
+
+
+def _resolve_format(var: str, base_url: str) -> str:
+    """Which dialect an endpoint speaks: anthropic, openai, or auto (default).
+
+    The auto guess is a URL sniff, which covers the common providers but is only
+    a guess: a proxy at llm.internal/v1 could be either. Setting the variable
+    explicitly always wins over the guess.
+    """
+    choice = os.getenv(var, "auto").strip().lower()
+    if choice in API_FORMATS:
+        return choice
+    if choice != "auto":
+        raise ValueError(f"{var} must be one of: auto, {', '.join(API_FORMATS)}")
+    return "anthropic" if "anthropic" in (base_url or "").lower() else "openai"
+
+
+TEXT_FORMAT = _resolve_format("TEXT_FORMAT", TEXT_BASE_URL)
+VISION_FORMAT = _resolve_format("VISION_FORMAT", VISION_BASE_URL)
 
 # Vision is optional. Without a key, image messages get a polite decline instead
 # of a crash, and the recap skips image attachments.
